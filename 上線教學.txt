@@ -1,0 +1,12 @@
+Kotoba Study｜GitHub Pages 上線教學
+
+1. 把 ZIP 解壓縮。
+2. 開啟既有的 GitHub finalproject 儲存庫 https://github.com/cjenny0304/finalproject
+3. 將這六個檔案上傳／取代：index.html、styles.css、words.js、missions.js、app.js、ai.js。
+4. 若 GitHub Upload files 不允許覆蓋同名檔，點開檔案 → 右上角鉛筆 Edit → 用新版內容覆蓋 → Commit changes；或先在 GitHub 網頁刪掉舊檔再上傳。
+5. 確保 Settings → Pages 選 Deploy from a branch / main / (root)。
+6. 打開 https://cjenny0304.github.io/finalproject/ 並重新整理；若仍是舊版，可強制重新整理或開無痕視窗。
+7. 先到主題學習收藏四個以上的字，再試單字卡、測驗與情境挑戰。
+8. 本機 AI 為選用功能，下載模型容量較大，Safari 可能無法載入。其他功能不用下載模型。
+
+重要：無需上傳 ZIP 本身，也無需 .github 或隱藏檔案；不要上傳任何 API Key。
