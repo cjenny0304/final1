@@ -1,40 +1,64 @@
-// Browser-only optional generative AI. It does not call a paid inference API.
-const $ = (id) => document.getElementById(id);
-let generator = null;
-const setStatus = (message) => { $('aiStatus').textContent = message; };
-$('loadAiBtn').addEventListener('click', async () => {
-  const btn = $('loadAiBtn'); btn.disabled = true;
-  setStatus('正在載入 Transformers.js 與模型；首次可能需下載數百 MB 以上資料。');
-  try {
-    const { pipeline } = await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.8.1');
-    generator = await pipeline('text-generation', 'onnx-community/Qwen2.5-0.5B-Instruct', {
-      device: 'wasm', dtype: 'q4',
-      progress_callback: p => { if(p.status === 'progress') setStatus(`下載模型：${p.file || ''} ${Math.round(p.progress||0)}%`); }
-    });
-    setStatus('本機生成模型已載入。使用 CPU 推論可能需要較長時間。');
-    $('generateBtn').disabled = false;
-    btn.textContent = '模型已載入';
-  } catch(e) {
-    setStatus('模型載入失敗：'+String(e.message||e)+'。可改用圖片 OCR、單字收藏與測驗。');
-    btn.disabled = false;
-  }
+// Kotoba Study — local text generation separated from the UI thread.
+const $ = id => document.getElementById(id);
+let worker = null;
+let loaded = false;
+let generating = false;
+function status(message){ $('aiStatus').textContent = message; }
+function initWorker(){
+  if(worker) return worker;
+  worker = new Worker(new URL('./ai-worker.js', import.meta.url), {type:'module'});
+  worker.onmessage = ({data}) => {
+    if(data.type === 'status') status(data.message);
+    if(data.type === 'ready') {
+      loaded = true;
+      status(data.message);
+      $('loadAiBtn').textContent = '模型已載入';
+      $('loadAiBtn').disabled = true;
+      $('generateBtn').disabled = false;
+    }
+    if(data.type === 'result') {
+      $('aiOutput').textContent = data.output;
+      generating = false;
+      $('generateBtn').disabled = false;
+      status('例句生成完成。');
+    }
+    if(data.type === 'error') {
+      if(loaded) $('aiOutput').textContent = data.message;
+      else {
+        status(data.message);
+        $('loadAiBtn').disabled = false;
+      }
+      generating = false;
+      $('generateBtn').disabled = !loaded;
+    }
+  };
+  worker.onerror = (event) => {
+    const message = event.message || '未知的 Worker 執行錯誤';
+    status('本機模型發生錯誤：'+message);
+    $('aiOutput').textContent = '無法完成生成。可繼續使用單字卡、測驗與固定情境挑戰。';
+    generating = false;
+    loaded = false;
+    $('loadAiBtn').disabled = false;
+    $('generateBtn').disabled = true;
+    worker.terminate(); worker = null;
+  };
+  return worker;
+}
+$('loadAiBtn').addEventListener('click', () => {
+  $('loadAiBtn').disabled = true;
+  try { initWorker().postMessage({type:'load'}); }
+  catch(e){ status('無法啟動模型：'+String(e.message||e)); $('loadAiBtn').disabled = false; }
 });
-$('generateBtn').addEventListener('click', async () => {
-  if(!generator) return;
+$('generateBtn').addEventListener('click', () => {
+  if(!loaded || generating) return;
   const words = window.KotobaApp?.getWords().slice(0,1) || [];
-  if(!words.length) return alert('請先收藏至少一個單字');
+  if(!words.length) {alert('請先收藏至少一個單字。'); return;}
   const scene = $('scene').value;
-  const wordText = words.map(w=>`${w.word}（${w.reading}：${w.meaning}）`).join('、');
-  const prompt = `請使用「${wordText}」寫一句簡短的日文例句，並附繁體中文翻譯。只輸出例句和翻譯，不要額外解釋。`;
+  const wordText = `${words[0].word}（${words[0].reading}：${words[0].meaning}）`;
+  const prompt = `情境：${scene}。請用「${wordText}」造一句簡單自然的日文例句，再附繁體中文翻譯。只輸出一句例句與一行翻譯。`;
   $('promptPreview').textContent = prompt;
-  $('generateBtn').disabled=true;
-  $('aiOutput').textContent='模型正在本機生成，請保持分頁開啟…';
-  try {
-    const input = [{role:'system',content:'你是教初學者的日語老師，簡潔、正確、使用繁體中文。'}, {role:'user',content:prompt}];
-    const result = await generator(input, {max_new_tokens:240, do_sample:false});
-    const out = result?.[0]?.generated_text;
-    const output = Array.isArray(out) ? out.at(-1)?.content : typeof out === 'string' ? out.replace(/^.*?assistant\s*[:：]/s,'') : JSON.stringify(out);
-    $('aiOutput').textContent = output || '模型未輸出內容，請再試一次。';
-  } catch(e) { $('aiOutput').textContent='生成失敗：'+String(e.message||e); }
-  finally { $('generateBtn').disabled=false; }
+  $('aiOutput').textContent = '正在本機生成簡短例句…';
+  $('generateBtn').disabled = true;
+  generating = true;
+  initWorker().postMessage({type:'generate', prompt});
 });
