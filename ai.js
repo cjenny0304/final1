@@ -21,11 +21,11 @@ $('loadAiBtn').addEventListener('click', async () => {
 });
 $('generateBtn').addEventListener('click', async () => {
   if(!generator) return;
-  const words = window.KotobaApp?.getWords().slice(0,6) || [];
+  const words = window.KotobaApp?.getWords().slice(0,1) || [];
   if(!words.length) return alert('請先收藏至少一個單字');
   const scene = $('scene').value;
   const wordText = words.map(w=>`${w.word}（${w.reading}：${w.meaning}）`).join('、');
-  const prompt = `你是一位日文老師。請根據以下學習情境和單字，用繁體中文回答。情境：${scene}。單字：${wordText}。請產生 3 個自然且簡短的日文例句，每句附假名與繁體中文翻譯，再提供一段 2 回合的情境對話。避免使用未確認的事實。請盡量使用指定單字。`;
+  const prompt = `請使用「${wordText}」寫一句簡短的日文例句，並附繁體中文翻譯。只輸出例句和翻譯，不要額外解釋。`;
   $('promptPreview').textContent = prompt;
   $('generateBtn').disabled=true;
   $('aiOutput').textContent='模型正在本機生成，請保持分頁開啟…';
